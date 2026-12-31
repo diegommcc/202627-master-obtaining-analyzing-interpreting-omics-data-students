@@ -1,0 +1,1085 @@
+---
+title: "02 - Types of variables, loops, and vectorization"
+author: "Diego Mañanes"
+date: '`r strftime(Sys.time(), format = "%B %d, %Y")`'
+documentclass: article
+output:
+  html_document:
+    number_sections: yes
+    self_contained: yes
+    theme: united
+    toc: yes
+    toc_depth: 5
+    toc_float:
+      collapsed: yes
+classoption: a4paper
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, 
+  dpi = 300,
+  fig.align = "center", 
+  fig.width = 7, 
+  fig.height = 4
+)
+```
+
+## Introduction 
+
+Topics to be discussed: 
+
+* Main data types in R: vectors, matrices, data frames, lists, etc.
+* Accessing objects: indexing and subsetting.
+* Programming basics: conditional expressions, naming variables, defining functions...
+* Loops and vectorization in R: apply-family functions, aggregate, recycling...
+
+
+## Assigning names to objects
+
+As in any other programming language, we can set a name to objects, i.e., we can assign specific information to a variable (see Note below). In R, these variables are called objects, because they are instances of specific classes (likewise in Python). In this subject, I won't talk much about object-oriented programming (OOP), and you don't need to master these concepts to use R, but it is important to keep in mind that *everything in R is an object*, and thus belongs to a specific class. 
+
+In R, the assignment is carried out through the `<-` symbol instead of `=`. You can also use `=`, but for historical reasons, R programmers always use `<-`. For example, consider the following code: 
+
+```{r}
+a <- 20
+a = 20
+```
+
+```{r}
+a
+```
+
+
+```{r}
+a <- 20
+b <- 30
+d <- a + b
+print(d)
+d
+```
+
+We are assigning numbers to different variables (putting names to different objects), and then adding them up to create another new variable which contains the result. These variables are created in the _workspace_, which is where all the variables created are 'stored'. Note that I skipped the name `c`: it is already the name of a very important function (see below). R would let you use it, but it makes your code confusing. 
+
+*Note:* We usually refer to this as we can create variables containing specific information, but indeed what happens is that we are giving a name to an object located in a specific place of our computer's memory. 
+
+## Main data structures
+
+In R, there are 5 basic atomic classes (plus `raw`, which you will hardly ever use) that can be further organized in more complex data structures. They are: 
+
+* logical (e.g., `TRUE`, `FALSE`)
+* integer (e.g., `2L`, `as.integer(3)`)
+* numeric (real or decimal) (e.g., `2`, `2.0`, `pi`)
+* complex (e.g., `1 + 0i`, `1 + 4i`)
+* character (e.g., `"a"`, `"swc"`)
+
+In order to know the class of these objects, we can use the `class()` function: 
+
+```{r}
+paste(
+  ">>> Class of the previous variables:", 
+  paste(class(a), class(b), class(d), sep = ", ")
+)
+```
+
+We can see that the three variables that we have just created are `numeric` objects. Use this function whenever you need to understand what a variable is. 
+
+### Vectors
+
+Vectors are the simplest data structures in R. They store a set of objects of the same kind, which means that all their elements belong to the same atomic class. In mathematical terms, they only have 1 dimension. Let's create some vectors using the `c()` function: 
+
+```{r}
+x <- c(0.5, 0.6)       ## numeric
+x <- c(TRUE, FALSE)    ## logical
+x <- c("a", "b", "c")  ## character
+x <- 9:29              ## integer
+```
+
+You will see `T` and `F` instead of `TRUE` and `FALSE` in a lot of code. Avoid them: `T` and `F` are just variables that anyone can overwrite (`T <- 0` is valid R code!), whereas `TRUE` and `FALSE` are protected. 
+
+What happens if we mix different types? R does not raise an error, it silently converts everything to the most flexible type (logical < integer < numeric < character). This is called **coercion**: 
+
+```{r}
+c(1, TRUE, FALSE)
+c(1, "a", TRUE)
+```
+
+This is a very common source of problems: a single wrong character in a column of numbers will turn the whole column into text. 
+
+There are other functions besides `c()` for creating vectors: 
+
+```{r}
+seq(from = 1, to = 10)
+1:10 ## equivalent
+rep(1, 4)
+rep(1:5, times = 6)
+rep(1:5, each = 6) ## see the difference
+```
+
+We can also concatenate vectors:
+
+```{r}
+v1 <- 1:4
+v2 <- 9:6
+(v3 <- c(v1, v2))
+```
+
+And operate with them:
+
+```{r}
+v1 + v2
+```
+
+Many functions operate directly on vectors, so that you don't need to iterate over them to apply a specific function. This is called vectorization, and it is explained below. For instance, imagine that we want to compute the logarithm of a vector of numbers, the `log()` function will do it without the need to create a for-loop:
+
+```{r}
+log(v3)
+```
+
+The arithmetic operators are also vectorized. Besides the usual ones (`+`, `-`, `*`, `/`, and `^`), there are two that are very useful: `%/%` returns the integer part of a division, and `%%` returns the remainder: 
+
+```{r}
+7 / 2
+7 %/% 2
+7 %% 2
+c(3, 6, 8, 9) %% 3 == 0  ## which ones are multiples of 3?
+```
+
+If you need to know how `log()` works, remember to check its documentation using `?log`. 
+
+Two more functions you will use all the time are `sort()`, which returns the sorted values, and `order()`, which returns the *positions* that would sort the vector. The latter is more useful, since these positions can be used to sort other objects: 
+
+```{r}
+v3
+sort(v3)
+order(v3)
+v3[order(v3, decreasing = TRUE)]
+```
+
+#### Missing values
+
+Missing values are represented as `NA`. They are 'contagious': almost any operation involving an `NA` returns `NA`, since R cannot know the result. Many functions have the `na.rm` argument to ignore them: 
+
+```{r}
+v.na <- c(4, NA, 8)
+mean(v.na)
+mean(v.na, na.rm = TRUE)
+is.na(v.na)    ## the correct way to look for them
+v.na == NA     ## this does not work!
+```
+
+#### Recycling rule
+
+Importantly, when operating with vectors (or other data structures such as matrices) of different lengths, there is a feature of R that you must take into account: the recycling rule. For instance: 
+
+```{r}
+v1 <- 1:3 
+v2 <- 11:12
+v1 + v2
+```
+
+We see that R raises a warning, but still we get a result even though the two objects don't share the same length. This is because the shorter vector is repeated until it reaches the length of the longer one, i.e., the 3 of `v1` is added to the 11 of `v2`. 
+
+Be careful: if the longer length is a multiple of the shorter one, **there is no warning at all**: 
+
+```{r}
+1:6 + 1:2
+```
+
+So make sure you are doing what you intend to do and check every line of code! We will see another example with matrices below.
+
+#### Logical operations
+
+Like when applying the `log()` function to compute the logarithm of these numbers, we can also perform logical operations. For instance, imagine that we want to know which elements of a vector are greater than a given number: 
+
+```{r}
+v1 <- 1:5
+(v3 <- v1 < 3)
+```
+
+```{r}
+v1
+v1 < 3
+```
+
+
+We obtain a logical vector. See some examples below and make sure you understand them: 
+
+```{r}
+v11 <- c(1, 1, 3, 5, 4)
+v1 == v11
+v1 != v11
+!(v1 == v11)
+identical(v1, v11)
+```
+
+Note that `==` compares element by element, whereas `identical()` compares the whole objects and returns a single value. `identical()` is also very strict: `identical(1:3, c(1, 2, 3))` is `FALSE`, because the first one is integer and the second one is numeric. 
+
+Another very useful operator is `%in%`, which tells us whether each element of a vector is present in another one: 
+
+```{r}
+my.cities <- c("Madrid", "Paris", "Rome")
+my.cities %in% c("Paris", "Rome", "Berlin")
+```
+
+```{r}
+v3 <- c(TRUE, FALSE, TRUE, FALSE, TRUE)
+!v3
+```
+
+
+```{r}
+v4 <- c(TRUE, TRUE, TRUE, FALSE, TRUE)
+```
+
+```{r}
+v3
+```
+
+```{r}
+v4
+```
+
+
+`&` means AND, and `|` means OR: 
+
+```{r}
+v3 & v4
+v3 | v4
+```
+
+When needed, R treats logical values as numbers, with `TRUE` being 1 and `FALSE` being 0: 
+
+```{r}
+0 == FALSE
+1 == TRUE
+```
+
+Therefore, we can use arithmetic operations with logical vectors: 
+
+```{r}
+v1 <- 1:10
+v2 <- 5
+sum(v1 > v2)
+sum(v1 == v2)
+sum(v1 <= v2) / length(v1)
+mean(v1 <= v2) ## equivalent
+```
+
+Remember this trick: the `sum()` of a logical vector counts how many elements meet a condition, and the `mean()` gives you the proportion. 
+
+We can also know the position of `TRUE` in a vector by using the `which()` function: 
+
+```{r}
+which(c(TRUE, FALSE, TRUE))
+```
+
+
+```{r}
+which(v1 == v2)
+```
+
+
+#### Searching for text
+
+To look for elements containing a specific text, use `grep()`, which returns the positions, or `grepl()`, which returns a logical vector. The symbol `^` means 'starts with', and `$` means 'ends with': 
+
+```{r}
+fruits <- c("apple", "pear", "pineapple", "peach")
+grep("apple", fruits)
+grepl("apple", fruits)
+fruits[grepl("^p", fruits)]
+```
+
+#### Name of elements in vectors
+
+A vector can be named, which means that each element can have a distinct name. These names are just attributes of the vector object.
+
+```{r}
+v1 <- c("Sol" = 10, "Tierra" = 5, "Luna" = 6)
+v1
+```
+
+We can get the names of a vector using the `names()` function: 
+
+```{r}
+names(v1)
+```
+
+
+#### Indexing and subsetting vectors
+
+There are several ways to access specific elements of a vector: 
+
+* By specifying the positions we want or we do not want.
+* By using the names of the elements (as long as the vector is named).
+* By using another logical vector. This vector should be of the same length, but R won't raise an error otherwise (recycling rule), so be careful. 
+
+Let's see some examples: 
+
+```{r}
+v1["Tierra"]
+v1[2]
+v1[2:3]
+v1[-1]
+x <- names(v1) == "Luna"
+v1[x]
+```
+
+
+```{r}
+## if you don't know what sample does, check the documentation
+set.seed(123)
+(v2 <- sample(1:50, size = 25))
+v2[v2 < 30]           ## values
+which(v2 < 30)        ## positions
+v2[which(v2 < 30)]    ## values
+v2[-which(v2 < 30)]   ## the rest of values
+v2[!(v2 < 30)]        ## same result, but safer (see below)
+```
+
+Why is the last option safer? If no element meets the condition, `which()` returns an empty vector, and removing 'nothing' with `-` returns an empty vector instead of the original one: 
+
+```{r}
+v2[-which(v2 > 1000)]  ## we have lost everything!
+v2[!(v2 > 1000)]
+```
+
+We can also modify specific elements of a vector:
+
+```{r}
+v1
+v1["Sol"] <- 100
+v1
+v1[2] <- 40
+v1
+```
+
+### Matrices
+
+They are two-dimensional objects whose elements must be of the same type (like vectors, which are one-dimensional). Beyond matrices, it is possible to create arrays of an arbitrary number of dimensions, although it is not very common in R. 
+
+```{r}
+matrix(1:10, ncol = 2)
+matrix(1:10, nrow = 5)
+matrix(1:10, ncol = 2, byrow = TRUE)
+```
+
+We can also combine vectors to create matrices with the `cbind()` and `rbind()` functions: 
+
+```{r}
+cbind(1:10, 11:20)
+rbind(
+  rep(c("rr", "ss"), 5), 
+  rep(c("jj", "ll"), 5)
+)
+```
+
+Like vectors, matrices can be accessed using indexes, logical vectors, and names.
+
+```{r}
+## check paste0 and matrix documentation
+mm <- matrix(
+  1:60, ncol = 5, dimnames = list(paste0("row", 1:12), paste0("col", 1:5))
+)
+mm
+```
+
+Let's now access the matrix in different ways. The structure is always `matrix[rows, columns]`, and leaving one of them empty means 'all of them': 
+
+```{r}
+mm["row2", "col2"]
+mm[2, 2]
+mm[rowSums(mm) < mean(rowSums(mm)), ]
+mm[, colMeans(mm) > mean(rowMeans(mm))]
+mm[1:3, 1:3]
+mm[seq(1, 12, 2), ]
+```
+
+
+```{r}
+mm[seq(1, 12, 2), seq(1, 5, 2)] <- 0
+mm
+```
+
+You can also perform operations on matrices with some functions: 
+
+```{r}
+rowSums(mm)
+colSums(mm)
+mean(mm)
+median(mm)
+sum(mm)
+```
+
+And also operate with matrices. Note that `*` multiplies element by element, whereas `%*%` is the matrix multiplication: 
+
+```{r}
+mm1 <- matrix(1:4, ncol = 2)
+mm2 <- matrix(11:14, nrow = 2)
+mm1 %*% mm2
+mm1 + mm2
+mm1 * mm2
+mm1 / mm2
+```
+
+#### Operating with a matrix and a vector
+
+What if we want to divide each row by its sum? Matrices are stored by columns, so when we operate with a vector, it is recycled **down the columns**: the first element is used with the first row, the second element with the second row, etc. Therefore, this works directly for rows: 
+
+```{r}
+(mm3 <- matrix(c(1, 2, 3, 4, 5, 6, 7, 8, 9), ncol = 3))
+mm3 / rowSums(mm3)
+rowSums(mm3 / rowSums(mm3))  ## check: all the rows sum up to 1
+```
+
+However, it does not work for columns, and **R does not give any error or warning**: 
+
+```{r}
+wrong <- mm3 / colSums(mm3)
+colSums(wrong)               ## they should sum up to 1!
+```
+
+For columns, we have to transpose the matrix with `t()`, operate, and transpose it again: 
+
+```{r}
+correct <- t(t(mm3) / colSums(mm3))
+colSums(correct)
+```
+
+Always check the result of this kind of operation. We will see another way to do it with `apply()` later. 
+
+#### Dropping dimensions
+
+Compare the class of the following objects: 
+
+```{r}
+mm[1, ]
+mm[1, , drop = FALSE]
+```
+
+```{r}
+dim(mm[1, ])
+dim(mm[1, , drop = FALSE])
+```
+
+
+```{r}
+mm[1, , drop = FALSE]
+class(mm[1, , drop = FALSE])
+```
+
+
+Could you tell me what's the difference? What is the shape of each object? Use the `dim()` function to check it out. This matters when you write code that selects a variable number of rows: if at some point only one row is selected, your matrix will become a vector and the next function may fail. Use `drop = FALSE` to avoid it. 
+
+### Factors
+
+Factors represent categorical data. They look like character vectors, but under the hood they are integers with labels (called levels). Like data frames (see below), these objects are very handy for statistical data. They can be ordered and unordered, and are important for many statistical functions, such as `lm()`, `aov()`, or `glm()`. 
+
+Imagine that we are recording the answer of some participants to a question, and this answer can only be yes or no. Instead of using a regular character vector, we want to force the variable to only take these two possible values. In addition, we don't actually care much if the answers are encoded as `yes` or `no` strings, they could be `1` and `0`, what it is relevant here is the fact that the answers are different and can only be one of the two options. This is exactly what factors are meant for: they encode categorical variables. The use of factors will ensure to always obtain the same results when using statistical packages, for instance. 
+
+Let's see an example: 
+
+```{r}
+answer.type.1 <- factor(c("yes", "no", "no", "yes", "yes"), levels = c("yes", "no"))
+answer.type.2 <- factor(c("pos", "neg", "neg", "pos", "pos"), levels = c("pos", "neg"))
+answer.type.3 <- factor(c(1, 0, 0, 1, 1), levels = c(1, 0))
+```
+
+```{r}
+answer.type.1
+answer.type.2
+answer.type.3
+```
+
+These three variables are encoding the same information, even though `answer.type.3` is comprised of numbers. If I hadn't used a factor, the vector would be numeric, and it would be treated like that if I had used it in a statistical function. We know that treating these answers as continuous variables does not make any sense, and that's why we force them to be factors. 
+
+Three functions are useful when working with factors: `levels()`, `table()` (which counts the elements per category), and `as.integer()` (which shows the underlying integers): 
+
+```{r}
+levels(answer.type.1)
+table(answer.type.1)
+as.integer(answer.type.1)
+```
+
+Two important warnings: 
+
+1. If you don't specify `levels`, R sorts them alphabetically. The first level is considered the reference by many statistical functions, so in an experiment with control and treated samples you will usually want `levels = c("control", "treated")`. 
+2. If your factor contains numbers, `as.numeric()` returns the underlying integers and not your numbers! Convert it to character first: 
+
+```{r}
+dose <- factor(c(10, 50, 10, 100))
+as.numeric(dose)                ## wrong!
+as.numeric(as.character(dose))  ## correct
+```
+
+Don't worry if now they sound strange to you, we will see how to use them throughout the course. 
+
+### Lists
+
+Lists are containers that can store any combination of different types of objects. They are not forced to have a rectangular shape, and can contain elements with different lengths, dimensions, etc. 
+
+```{r}
+ll1 <- list(
+  a = 1:5, 
+  b = letters[1:15]
+)
+ll1
+```
+
+```{r}
+class(ll1)
+```
+
+
+They can even contain other lists: 
+
+```{r}
+ll2 <- list(
+  a2 = seq(1, 100, 3), 
+  b2 = LETTERS[seq(1, 26, 2)],
+  c2 = matrix(1:20, ncol = 2),
+  d2 = ll1
+)
+ll2
+```
+
+They can be accessed in different ways as well: 
+
+```{r}
+## if named
+ll2[["c2"]]
+ll2[[1]]
+ll2[1:3]
+```
+
+Now, check the differences between the following two commands. Could you tell me what is going on? Hint: use the `class()` function.
+
+```{r}
+ll2[1]
+ll2[[1]]
+```
+```{r}
+class(ll2[1])
+class(ll2[[1]])
+```
+
+Think of a list as a train: `ll2[1]` gives you a shorter train with only the first wagon (still a list), whereas `ll2[[1]]` gives you what is inside that wagon. 
+
+```{r}
+ll2[[1]][2]
+```
+
+
+Named lists can also be accessed in a special way through the `$` operator: 
+
+```{r}
+class(ll2$a2)
+```
+
+```{r}
+ll2$d2$a
+ll2[["d2"]]$a
+```
+
+
+
+```{r}
+ll2$a2
+ll2$d2$b
+ll2$c2[1, 2]
+```
+
+We can add new elements to the list as follows: 
+
+```{r}
+ll2[["New"]] <- 5
+ll2$New2 <- LETTERS[1:10]
+ll2[seq(length(ll2) - 3, length(ll2))]
+```
+
+
+Finally, be careful with these two commands, they are very different! The first one takes the second element *of the first element* (it is the same as `ll2[[1]][[2]]`), and the second one takes the first two elements of the list: 
+
+```{r}
+ll2[[c(1, 2)]]
+ll2[c(1, 2)]
+```
+
+
+### Data frames
+
+Data frames are very important in R, since most statistical data are stored in this way. They are rectangular objects (like a matrix) in which each column can be of a different type. This makes them very flexible and suitable for many cases, e.g., a two column table with age (continuous variable) and gender (categorical variable). Each column can be different because under the hood data frames are lists of vectors with the same length. Let's see some examples: 
+
+```{r}
+df1 <- data.frame(
+  ID = paste0("ID", 1:50),
+  Age = sample(18:70, size = 50),
+  Sex = factor(sample(c("F", "M"), size = 50, replace = TRUE)), 
+  Height = sample(150:190, size = 50, replace = TRUE),
+  row.names = paste0("ID", 1:50)
+)
+head(df1)
+```
+
+These functions should be the first thing you run whenever you get a new data frame: 
+
+```{r}
+dim(df1)
+str(df1)
+summary(df1)
+```
+
+As a data frame is just a list of vectors with the same length, we can access it in the same way as a list: 
+
+```{r}
+df1$ID
+df1[["ID"]]
+df1[[1]]
+```
+
+
+```{r}
+df1$ID
+mean(df1$Age)
+mean(df1[["Age"]])
+```
+
+Like lists, you can use the `[[` and `[` operators and see how the type of objects returned is different: 
+
+```{r}
+df1[["Sex"]]
+df1["Sex"]
+```
+
+Thanks to their rectangular structure, they can also be accessed as a matrix: 
+
+```{r}
+rownames(df1)
+colnames(df1)
+```
+
+
+```{r}
+df1[1:5, 3]
+df1["ID5", "Height"]
+df1["ID1", 2]
+df1["ID2", ]
+df1[4, ]
+df1[, 4]
+```
+
+The most common way to subset a data frame is to use a condition on one or more columns: 
+
+```{r}
+df1[df1$Sex == "F" & df1$Age > 60, ]
+```
+
+Don't forget the comma! The condition goes in the place of the rows. 
+
+Again, compare the output of the two following commands and explore the class of each object: 
+
+```{r}
+c1 <- df1[1, ]
+c2 <- df1[, 1]
+class(c1)
+class(c2)
+```
+
+If you think about it, it makes sense that `c1` is a data frame: it couldn't be a vector, as its elements are of different types. On the other hand, `c2` is just the vector contained in the first list/column of the data frame, since columns contain always the same type of objects. 
+
+We can transform data frames into matrices in two different ways, but data will be transformed so that all columns share the same type:
+
+```{r}
+class(as.matrix(df1))
+```
+
+
+```{r}
+head(data.matrix(df1))
+head(as.matrix(df1))
+```
+
+```{r}
+mm1 <- as.matrix(df1)
+class(mm1["ID1", "Age"])
+# mm1["ID1", "Age"] / 2   ## error: it is now a character!
+df1["ID1", "Age"] / 2
+```
+
+
+
+Many functions that work with matrices also do it with data frames: 
+
+```{r}
+df2 <- cbind(df1, R = LETTERS[sample(1:26, size = 50, replace = TRUE)])
+head(df2)
+```
+
+```{r}
+dim(df2)
+```
+
+
+We can also create new columns in the same way we add new elements to a list: 
+
+```{r}
+df2[["New"]] <- 1 ## why does it work? 
+df2$New2 <- rep(c("X", "Y"), 25)
+head(df2)
+```
+
+
+## Programming basics
+
+Just some examples on how to do some basic things in R: 
+
+### Conditional expressions
+
+
+```{r}
+n <- 20
+if (n < 20) {
+  print("Only 20 is accepted!")
+} else if (n > 20) {
+  print("More than 20 is not accepted...")
+} else {
+  print("It is 20! Great!")
+}
+```
+
+There is a handy function called `ifelse` useful for some cases as it is vectorized (`if` only accepts a single `TRUE` or `FALSE`):
+
+```{r}
+data.frame(
+  Numbers = 1:10,
+  Condition = ifelse(1:10 < 5, yes = "less than 5", no = "greater than or equal to 5")
+)
+```
+
+### Creating functions
+
+Functions have a name, some arguments (which may have default values, like `n` in the example below), and a body. They return the value of the last evaluated expression, or whatever you put inside `return()`: 
+
+```{r}
+ff1 <- function(x, n = 18) {
+  if (n > x) {
+    print(paste0("Only ", n, " is accepted!"))
+  } else if (n < x) {
+    print(paste0(x, " is more than ", n, "... Not accepted"))
+  } else {
+    print(paste0(x, " is ", n, "! Great!"))
+  }
+}
+ff1(x = 12)
+ff1(x = 18)
+ff1(x = 20)
+```
+
+Since R 4.1, functions can also be created using a simpler syntax (useful for anonymous or lambda functions):
+
+```{r}
+ff2 <- \(x, y = 2) x + y
+ff2(2, 5)
+```
+
+It is a good idea to check that the input is what you expect, and to stop with a clear message otherwise: 
+
+```{r}
+to.log2 <- function(x) {
+  if (any(x < 0)) {
+    stop("x contains negative values")
+  }
+  log2(x + 1)
+}
+to.log2(c(0, 1, 7))
+```
+
+When should you write a function? As a rule of thumb, when you have copied and pasted the same code more than twice. 
+
+
+### Scoping
+
+Scoping is the set of rules that tells R where to find a defined variable. When we create new variables in our R session, they are defined in the global environment, which is available in the top-right panel in RStudio and also through the `ls()` function. 
+
+```{r}
+x <- 10
+ls()
+```
+
+Among the elements returned in the vector, you should find `x`. We can use the `rm()` function to remove variables from the global environment, although they might not be removed from memory (this is a bit complicated and not relevant now, so don't worry).
+
+```{r}
+## this will clean up our global environment. Do not include it in scripts that 
+## you share with other people: they could lose their work!
+rm(list = ls())
+```
+
+Now imagine that we create variables inside functions: where are these variables defined? Are they available from outside the function? Imagine the following situation: 
+
+```{r}
+f <- function() {
+  x <- 10
+  y <- 5
+  c(x, y)
+}
+f()
+```
+
+We are defining `x` and `y` inside the `f` function. However, they are not defined in the global environment, because their scope is the function. 
+
+```{r}
+ls()
+```
+
+Now, check this code: 
+
+```{r}
+x <- 2
+g <- function() {
+  y <- 1
+  c(x, y)
+}
+g()
+```
+
+We are defining `x` outside the function, and hence it can be found in the global environment. However, the `g()` function is still able to return `c(x, y)` even though `x` is defined outside it. This is because if a name isn’t defined inside a function, R will look one level up. This applies also when creating functions inside functions (something also very common): 
+
+```{r}
+x <- 1
+h <- function() {
+  y <- 2
+  i <- function() {
+    z <- 3
+    c(x, y, z)
+  }
+  i()
+}
+h()
+```
+
+These rules are important, because sometimes it might happen that you write a function that gives an unexpected result just because it is taking the wrong variable (see below)... Be careful with this! The best way to avoid it is to pass everything a function needs as an argument. 
+
+```{r}
+f <- function() x
+x <- 15
+f()
+x <- 20
+f()
+```
+
+What if we want to modify a global variable from inside a function? Using `<-` creates a new local variable, and the global one doesn't change. The `<<-` operator modifies the variable of the upper level: 
+
+```{r}
+total <- 0
+add.local <- function() total <- total + 1
+add.global <- function() total <<- total + 1
+add.local()
+total
+add.global()
+total
+```
+
+It is good to know that it exists, but avoid it: functions that modify things outside themselves are very difficult to debug. 
+
+### Namespaces
+
+The same set of rules explained above apply also to functions. Indeed, this is especially important when working with several R packages at the same time. It is relatively common to load packages that use the same name for different functions, or even we could create a function with the same name of another one from a loaded R package. How does R deal with these situations? It uses the first one it finds, so the last package loaded wins. You can use the `search()` function to see the order of scopes (or namespaces) taken into account in these situations: 
+
+```{r}
+search()
+```
+
+These are the packages loaded in this R session. If you need to use a specific function from a package, the solution is to use the `::` operator we talked about before:
+
+```{r, eval = FALSE}
+stats::filter
+dplyr::filter
+```
+
+## Loops and vectorization in R
+
+Just like Python, you can write for-loops: 
+
+```{r}
+for (i in 1:5) {
+  print(i)
+}
+```
+
+and while-loops: 
+
+```{r}
+i <- 1
+while (i <= 5) {
+  print(i)
+  i <- i + 1
+}
+```
+
+However, even though you can use them to solve some problems, vectorization is preferred in R, since many functions are already designed to be vectorized. This leads to shorter and clearer code that is usually much faster. 
+
+```{r}
+vec <- 1:10
+for (i in vec) {
+  print(sqrt(i))
+}
+```
+
+This will work, but instead you should use: 
+
+```{r}
+sqrt(vec)
+```
+
+For-loops are not forbidden, though. If you need one, create the object that will store the results before the loop instead of making it grow in every iteration, which is very slow. Also, use `seq_along()` to generate the indexes: 
+
+```{r}
+res <- numeric(length(vec))
+for (i in seq_along(vec)) {
+  res[i] <- sqrt(vec[i])
+}
+res
+```
+
+
+### `apply`-family functions
+
+`apply`-like functions are a compact alternative to for-loops in R. Their use is related to functional programming. They can be thought of as similar to the `map()` function in Python, as they are intended to apply the same function to each entry in a vector, matrix, data frame, or list. 
+
+To understand how these functions work, let's see some examples and read the documentation: 
+
+```{r}
+(mm <- matrix(c(1, 56, 40, 60, 45, 100), ncol = 2))
+```
+
+```{r}
+apply(mm, 1, mean)
+apply(mm, MARGIN = 2, mean)
+apply(mm, 1, min)
+```
+
+The second argument (`MARGIN`) tells R where to apply the function: 1 for rows, 2 for columns. 
+
+You can also implement your own function to be applied to each element. These functions are called anonymous functions because they are not associated with a name, they are dynamically created at the moment they are called: 
+
+```{r}
+apply(mm, 1, \(x) mean(x) + sqrt(x))
+apply(mm, 1, function(x) min(x) / length(x))
+```
+
+Take a look at the shape of the first result: when the function returns more than one value per row, `apply()` puts them **in columns**, so the result is transposed with respect to the original matrix. If you want to recover the original shape, use `t()`: 
+
+```{r}
+dim(mm)
+centered <- t(apply(mm, 1, \(x) x - mean(x)))
+dim(centered)
+rowMeans(centered)  ## all of them are 0
+```
+
+
+`lapply()` applies a function to each element of a list (or vector) and always returns a list. `sapply()` does the same, but tries to simplify the result to a vector or a matrix. `tapply()` applies a function to groups of values defined by a factor: 
+
+```{r}
+ll <- list(a = 1:5, b = c(10, 20), c = 100)
+lapply(ll, mean)
+sapply(ll, mean)
+tapply(c(10, 12, 30, 34), c("ctrl", "ctrl", "treat", "treat"), mean)
+```
+
+Please, check also the documentation of `mapply()` and `vapply()`.
+
+## `aggregate()` and `by()`
+
+To be honest, I use the `tidyverse` versions of these functions most of the time, but I think it is important for you to know them. Imagine the following data frame: 
+
+```{r}
+(df <- data.frame(
+  age = c(12, 13, 16, 25, 28, 54, 67), 
+  sex = factor(c("male", "female", "female", "male", "male", "female", "male")))
+)
+```
+
+We need to compute the mean age per sex. `aggregate()` allows us to do it very easily: 
+
+```{r}
+aggregate(x = df$age, by = list(df$sex), FUN = mean)
+aggregate(age ~ sex, data = df, \(x) mean(x))
+```
+
+
+```{r}
+aggregate(df$age, list(Gender = df$sex), mean)
+aggregate(df$age, df["sex"], mean)
+```
+
+We can also do the same with the `by()` function, which returns an object similar to a list. This is convenient when the function returns more than one value per group. Check the code: 
+
+```{r}
+x <- by(df$age, df["sex"], \(x) c(mean(x), sd(x)))
+x
+class(x)
+```
+
+It is possible to use a formula interface, a way to encode information very handy in R (you will see some examples in the future):
+
+```{r}
+aggregate(age ~ sex, data = df, \(x) mean(x))
+```
+
+It is possible to compute the mean of several variables according to a categorical variable at the same time:
+
+```{r}
+df$Y <- 1:7
+```
+
+```{r}
+aggregate(cbind(age, Y) ~ sex, data = df, \(x) sd(x))
+```
+
+```{r}
+aggregate(df[, c("age", "Y")], list(Sex = df$sex), \(x) sd(x))
+```
+
+```{r}
+with(
+  df, 
+  aggregate(age ~ sex, FUN = \(x) sd(x))
+)
+```
+
+You could also obtain the same results using another function called `split()`. Could you explain to me what is happening in the code below? 
+
+```{r}
+x <- with(df, split(df, sex))
+class(x)
+x
+```
+```{r}
+x[[1]]
+x[[2]]
+```
+
+
+```{r}
+lapply(
+  with(df, split(df, sex)), 
+  function(y) sd(y$age)
+)
+
+sapply(
+  with(df, split(df, sex)), 
+  function(y) sd(y$age)
+)
+```
+
+This kind of operations are very common when analyzing data. Very often you will ask yourselves what the mean of a variable is in each group. For that reason, R implements several ways to obtain the same. Indeed, these are the R-base versions, but there are many other packages intended to do the same in a handier way. Check this post if you are interested: <https://www.magesblog.com/post/2012-01-28-say-it-in-r-with-by-apply-and-friends/>. 
+
+One of the most used R packages to do this kind of operations is `dplyr` from the `tidyverse` philosophy. We will talk about some important functions in the following days. 
+
+## Take-home messages
+
+* Everything in R is an object, use `class()` and `str()` when you don't know what you have.
+* Vectors and matrices contain a single type, lists and data frames can combine several types.
+* Recycling and coercion happen silently. Always check your results!
+* Prefer vectorized functions, and write a function when you repeat code.

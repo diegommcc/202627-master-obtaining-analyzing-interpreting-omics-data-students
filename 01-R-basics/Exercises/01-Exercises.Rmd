@@ -1,0 +1,151 @@
+---
+title: "01 - Exercises: Introduction to R"
+author: "Diego Mañanes"
+date: '`r strftime(Sys.time(), format = "%B %d, %Y")`'
+output:
+  html_document:
+    number_sections: yes
+    self_contained: yes
+    theme: united
+    toc: yes
+    toc_depth: 5
+    toc_float:
+      collapsed: yes
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, 
+  dpi = 150,
+  fig.align = "center", 
+  fig.width = 7, 
+  fig.height = 4
+)
+```
+
+## The console as a calculator
+
+You are going to drive from Madrid to Palencia: 240 km at an average speed of 95 km/h. Your car uses 6.2 liters per 100 km, and one liter costs 1.55 euros. 
+
+a) How many hours will it take? And how many minutes? 
+b) How much will you spend on fuel? 
+
+Store the values in variables with meaningful names. 
+
+```{r}
+
+```
+
+## Installing and loading packages
+
+a) Write the code to install `dplyr` (from CRAN) and `limma` (from Bioconductor).
+b) What is the difference between `install.packages("dplyr")` and `library("dplyr")`? How many times do you need to run each one?
+c) Which version of `ggplot2` do you have? Look for a function that returns the version of a package.
+
+```{r}
+
+```
+
+## The `::` operator
+
+a) Open a new R session and run `head(dplyr::starwars)` without loading `dplyr`. Why does it work? 
+b) Now, run `head(starwars)`. What happens? 
+c) Give one advantage of writing `dplyr::filter()` instead of `filter()` in a script.
+
+```{r}
+
+```
+
+## Reading the documentation
+
+Run this code: 
+
+```{r}
+x <- c(2, 4, NA, 6)
+mean(x)
+```
+
+a) Use the documentation of `mean()` to find out how to obtain the mean of the values that are not missing. 
+b) What does the `trim` argument do? Predict the result of `mean(c(1, 2, 3, 4, 100), trim = 0.2)` **before** running it. 
+
+```{r}
+
+```
+
+## Finding functions by yourself
+
+You have the height (in cm) of 8 people. Without asking anyone, find R functions to: 
+
+a) Compute the standard deviation. 
+b) Obtain the 10th and 90th percentiles. 
+c) Round the result to 1 decimal. 
+
+```{r}
+height <- c(165.2, 178.4, 161.5, 159.8, 192.3, 164.4, 170.1, 155.7)
+```
+
+```{r}
+
+```
+
+## Your first script
+
+a) Create a file called `my-summary.R` that defines a vector of numbers and prints its summary. 
+b) Run it from the Linux terminal with `Rscript`. 
+c) Remove the `print()` function from the script and write just the name of the variable at the end. Is the result still printed? What if you run it with `source("my-summary.R")` from the R console? 
+
+```{r}
+
+```
+
+## Your first R Markdown
+
+Create an R Markdown document with: 
+
+* Your name, a title, and a table of contents.
+* A section describing in 3-4 lines your favourite city, with one word in bold and a link to its Wikipedia page.
+* A chunk that computes something and shows both the code and the result.
+* A chunk that shows only the result, but not the code. 
+* A chunk that shows only the code, but doesn't run it. 
+* A sentence containing a number computed by R (*inline code*).
+
+Render it into HTML. 
+
+## Creating a project
+
+a) Create an RStudio project called `r-course`. 
+b) Create the directories `data`, `metadata`, `objects`, `src`, `notebooks`, and `reports` **using R code**. Look at the documentation of `dir.create()`. 
+c) Run `getwd()`. Close the project, open RStudio again (without the project), and run it again. What has changed? 
+
+```{r}
+
+```
+
+## What is wrong with this script?
+
+A colleague sends you this script to reproduce their analysis: 
+
+```{r, eval = FALSE}
+rm(list = ls())
+install.packages("ggplot2")
+setwd("C:/Users/Marta/Desktop/analysis_final_v3_GOOD")
+data <- read.csv("data.csv")
+# I removed row 7 by hand in Excel
+result <- mean(data$value)
+```
+
+Find at least 4 problems and explain how you would fix them. 
+
+## A script with arguments
+
+Write a script called `bmi.R` that receives a weight (kg) and a height (m) from the terminal, and prints the body mass index (weight divided by the squared height): 
+
+```{bash, eval = FALSE}
+Rscript bmi.R 70 1.75
+```
+
+Hint: read `?commandArgs`, and check the class of what it returns. 
+
+```{r}
+
+```
